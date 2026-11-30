@@ -26,7 +26,7 @@ namespace CyberDown.Gameplay
         [Export] public Godot.Collections.Array<WideReceiverController> Receivers { get; set; } = new();
         [Export] public Godot.Collections.Array<DefenderController> Defenders { get; set; } = new();
         [Export] public Camera2D MainCamera { get; set; }
-
+        [Export] public CyberDown.UI.HudController Hud { get; set; }
         [Export] public ColorRect LineOfScrimmageVisual { get; set; }
         [Export] public ColorRect FirstDownLineVisual { get; set; }
         [Export] public SpecialTeamsController SpecialTeams { get; set; }
@@ -43,6 +43,10 @@ namespace CyberDown.Gameplay
 
         public Node2D ActiveBallCarrier => _activeBallCarrier;
 
+        private float _autoResetTimer = 0.0f;
+        private bool _waitingForPatChoice = false;
+        private bool _kickoffPendingAfterScore = false;
+
 
         public override void _EnterTree()
         {
@@ -54,7 +58,14 @@ namespace CyberDown.Gameplay
 
         public override void _Ready()
         {
-            ResetPlay();
+            if (Hud != null)
+            {
+                Hud.OnPlaySelected += SelectPlay;
+                Hud.OnSnapRequested += () => { if (CurrentState == PlayState.PreSnap) StartSnap(); };
+                Hud.OnFieldGoalRequested += () => { if (CurrentState == PlayState.PreSnap) StartFieldGoal(); };
+                Hud.OnExtraPointKickRequested += SetupExtraPointKick;
+                Hud.OnTwoPointConversionRequested += SetupTwoPointConversion;
+            }
         }
 
 
@@ -62,14 +73,17 @@ namespace CyberDown.Gameplay
         {
             float dt = (float)delta;
 
+            // 1. La cámara siempre sigue al jugador activo (QB o Receptor con balón)
             if (MainCamera != null && _cameraTarget != null)
             {
                 MainCamera.GlobalPosition = _cameraTarget.GlobalPosition;
             }
 
+            // 2. Reloj y avance solo cuando la jugada está viva
             if (CurrentState == PlayState.InPlay || CurrentState == PlayState.BallCaught)
             {
                 Rules.TickClock(dt);
+                RefreshHud(); // Mantiene vivo el reloj y ocultos los botones Pre-Snap
 
                 Node2D carrier = (CurrentState == PlayState.BallCaught && _activeBallCarrier != null)
                     ? _activeBallCarrier
@@ -89,6 +103,35 @@ namespace CyberDown.Gameplay
                     if (carrier.GlobalPosition.X <= 14.0f || carrier.GlobalPosition.X >= 1266.0f)
                     {
                         EndPlay("Fuera de banda (Out of Bounds)", isIncomplete: false);
+                    }
+                }
+            }
+
+            // Auto-alinear la siguiente jugada 2 segundos después de terminar (si no estamos eligiendo +1/+2)
+            if (CurrentState == PlayState.PlayDead && !_waitingForPatChoice && _autoResetTimer > 0.0f)
+            {
+                _autoResetTimer -= dt;
+                if (_autoResetTimer <= 0.0f)
+                {
+                    if (Rules.IsGameOver)
+                    {
+                        RefreshHud($"¡FIN DEL PARTIDO! Marcador Final: LOCAL {Rules.HomeScore} - {Rules.AwayScore} CPU");
+                        return;
+                    }
+
+                    bool newQuarterStarted = Rules.AdvanceQuarterIfExpired();
+
+                    if (_kickoffPendingAfterScore)
+                    {
+                        _kickoffPendingAfterScore = false;
+                        StartKickoff(); // Lleva automáticamente a la patada inicial tras anotar
+                        RefreshHud("KICKOFF: Presiona [ESPACIO] para dirección y luego potencia");
+                    }
+                    else
+                    {
+                        ResetPlay();
+                        if (newQuarterStarted)
+                            Hud?.ShowBanner($"¡INICIO DEL CUARTO {Rules.Quarter}! Elige jugada y presiona SNAP");
                     }
                 }
             }
@@ -122,6 +165,7 @@ namespace CyberDown.Gameplay
             if (index < 0 || index >= _playbook.Count) return;
             _selectedPlayIndex = index;
             ApplyPlayFormation();
+            ResetPlay();
             GD.Print($"JUGADA SELECCIONADA: {_playbook[_selectedPlayIndex].Name}");
         }
 
@@ -131,7 +175,7 @@ namespace CyberDown.Gameplay
             CurrentState = PlayState.InPlay;
             _activeBallCarrier = QuarterbackNode;
             _furthestBallY = Rules.LineOfScrimmageY;
-            GD.Print($"¡SNAP! Ejecutando: {(_playbook.Count > 0 ? _playbook[_selectedPlayIndex].Name : "Jugada Base")}");
+            RefreshHud("¡SNAP! Jugada en marcha");
         }
 
 
@@ -159,11 +203,22 @@ namespace CyberDown.Gameplay
             if (CurrentState == PlayState.PlayDead) return;
 
             CurrentState = PlayState.PlayDead;
+            bool wasPatAttempt = Rules.IsPatAttempt;
             PlayResult result = Rules.ResolvePlay(_furthestBallY, isIncomplete);
 
-            GD.Print($"--- {reason.ToUpper()} ---");
-            GD.Print(result.Message);
-            GD.Print("Presiona [R] para alinear la siguiente jugada.");
+            if (result.Outcome == PlayOutcomeType.Touchdown && !wasPatAttempt)
+            {
+                _waitingForPatChoice = true;
+                _autoResetTimer = 0.0f;
+                Hud?.ShowPatDecision(true);
+                RefreshHud("¡TOUCHDOWN! (+6 PTS) — Elige Punto Extra (+1) o Conversión (+2)");
+            }
+            else
+            {
+                _waitingForPatChoice = false;
+                _autoResetTimer = 2.0f; // En 2 segundos alinea automáticamente la siguiente jugada
+                RefreshHud($"{reason.ToUpper()} — {result.Message}");
+            }
         }
 
 
@@ -197,6 +252,16 @@ namespace CyberDown.Gameplay
                 MainCamera.GlobalPosition = _cameraTarget.GlobalPosition;
                 MainCamera.ResetSmoothing();
             }
+
+            if (MainCamera != null && QuarterbackNode != null)
+            {
+                _cameraTarget = QuarterbackNode;
+                MainCamera.GlobalPosition = QuarterbackNode.GlobalPosition;
+                MainCamera.ResetSmoothing();
+                MainCamera.ForceUpdateScroll();
+            }
+
+            RefreshHud("ELIGE JUGADA Y PRESIONA SNAP");
 
             string currentPlayName = _playbook.Count > 0 ? _playbook[_selectedPlayIndex].Name : "Sin Playbook";
             GD.Print($"PRE-SNAP | {Rules.GetSituationSummary()} | Jugada: {currentPlayName} (Teclas 1-3 para cambiar, ESPACIO para Snap)");
@@ -285,15 +350,65 @@ namespace CyberDown.Gameplay
                 onBallKicked: (ballInAir) => { _cameraTarget = ballInAir; },
                 onFieldGoalResolved: (isGood) =>
                 {
+                    _cameraTarget = QuarterbackNode; // ¡CLAVE! Quitamos el balón destruido como objetivo de cámara
+
                     PlayResult res = Rules.ResolveFieldGoal(isGood);
-                    GD.Print(res.Message);
 
                     if (MainCamera != null)
+                    {
                         MainCamera.Zoom = new Vector2(0.8f, 0.8f);
+                        if (QuarterbackNode != null)
+                        {
+                            MainCamera.GlobalPosition = QuarterbackNode.GlobalPosition;
+                            MainCamera.ResetSmoothing();
+                        }
+                    }
 
-                    ResetPlay();
+                    CurrentState = PlayState.PlayDead;
+                    _waitingForPatChoice = false;
+                    _autoResetTimer = 2.0f;
+                    RefreshHud(res.Message);
                 }
             );
+        }
+
+
+        public void SetupExtraPointKick()
+        {
+            _waitingForPatChoice = false;
+            Hud?.ShowPatDecision(false);
+            Rules.IsPatAttempt = true;
+            Rules.PatPointsValue = 1;
+            Rules.ResetDrive(500.0f); // Yarda 15 rival (200 + 15*20 = 500)
+            StartFieldGoal();
+        }
+
+
+        public void SetupTwoPointConversion()
+        {
+            _waitingForPatChoice = false;
+            Hud?.ShowPatDecision(false);
+            Rules.IsPatAttempt = true;
+            Rules.PatPointsValue = 2;
+            Rules.ResetDrive(240.0f); // Yarda 2 rival (200 + 2*20 = 240)
+            ResetPlay();
+            Hud?.ShowBanner("CONVERSIÓN DE 2 PUNTOS: Elige jugada y presiona SNAP");
+        }
+
+
+        private void RefreshHud(string bannerText = "")
+        {
+            if (Hud == null) return;
+
+            int mins = (int)(Rules.QuarterTimeRemaining / 60);
+            int secs = (int)(Rules.QuarterTimeRemaining % 60);
+            string downText = Rules.IsPatAttempt ? $"PAT (+{Rules.PatPointsValue})" : $"{Rules.CurrentDown}° & {Rules.GetYardsToGo()}";
+            string clockText = $"Q{Rules.Quarter}  {mins:00}:{secs:00}";
+
+            Hud.UpdateScoreboard(Rules.HomeScore, Rules.AwayScore, downText, clockText);
+            Hud.SetPreSnapVisible(CurrentState == PlayState.PreSnap);
+            if (!string.IsNullOrEmpty(bannerText))
+                Hud.ShowBanner(bannerText);
         }
     }
 }

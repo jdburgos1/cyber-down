@@ -20,6 +20,9 @@ namespace CyberDown.Rules
 
     public class GameRulesEngine
     {
+        public bool IsPatAttempt { get; set; } = false;
+        public int PatPointsValue { get; set; } = 1; // 1 para patada, 2 para jugada ofensiva
+
         // Constantes de escala de la cancha (20 px = 1 yarda)
         public const float PixelsPerYard = 20.0f;
         public const float OpponentEndZoneY = 200.0f;
@@ -36,10 +39,12 @@ namespace CyberDown.Rules
         public float LineOfScrimmageY { get; private set; }
         public float FirstDownLineY { get; private set; }
 
+
         public GameRulesEngine(float startingScrimmageY = 2000.0f)
         {
             ResetDrive(startingScrimmageY);
         }
+
 
         public void ResetDrive(float scrimmageY)
         {
@@ -47,6 +52,7 @@ namespace CyberDown.Rules
             LineOfScrimmageY = scrimmageY;
             FirstDownLineY = Math.Max(OpponentEndZoneY, LineOfScrimmageY - (10 * PixelsPerYard));
         }
+
 
         public void TickClock(float deltaSeconds)
         {
@@ -56,12 +62,14 @@ namespace CyberDown.Rules
             }
         }
 
+
         // Calcula cuántas yardas faltan para el First Down (o Goal si está cerca de anotar)
         public int GetYardsToGo()
         {
             float pixelsRemaining = LineOfScrimmageY - FirstDownLineY;
             return Math.Max(1, (int)Math.Round(pixelsRemaining / PixelsPerYard));
         }
+
 
         // Indica en qué yarda del campo estamos (0 a 100)
         public int GetFieldYardLine()
@@ -70,29 +78,56 @@ namespace CyberDown.Rules
             return Math.Clamp((int)Math.Round(pixelsFromOwnGoal / PixelsPerYard), 0, 100);
         }
 
+
         // Evalúa el resultado al terminar una jugada
         public PlayResult ResolvePlay(float ballEndY, bool isIncompletePass)
         {
-            // Caso 1: Pase incompleto (el balón vuelve a la línea de scrimmage y se consume un Down)
+            // Caso 1: Pase incompleto
             if (isIncompletePass)
             {
+                if (IsPatAttempt)
+                {
+                    IsPatAttempt = false;
+                    ResetDrive(1800.0f);
+                    return new PlayResult
+                    {
+                        Outcome = PlayOutcomeType.TurnoverOnDowns,
+                        YardsDelta = 0,
+                        Message = $"¡CONVERSIÓN DE {PatPointsValue} PUNTOS FALLADA! | Marcador: {HomeScore} - {AwayScore}"
+                    };
+                }
+
                 return AdvanceDown(LineOfScrimmageY, 0, true);
             }
 
             // Calculamos yardas ganadas (en Godot Y hacia arriba es negativo, así que restamos)
             int yardsGained = (int)Math.Round((LineOfScrimmageY - ballEndY) / PixelsPerYard);
 
-            // Caso 2: ¡TOUCHDOWN! El portador cruzó la zona de anotación rival (Y <= 200)
+            // Caso 2: ¡TOUCHDOWN! (o Conversión de 2 puntos exitosa)
             if (ballEndY <= OpponentEndZoneY)
             {
-                HomeScore += 7; // 6 pts TD + 1 pt extra automático temporal (Módulo 7 añadirá patada)
-                ResetDrive(1800.0f); // Reiniciamos serie en la yarda 20 propia (2200 - 400 = 1800)
+                if (IsPatAttempt)
+                {
+                    HomeScore += PatPointsValue; // Suma +2 si anotó en conversión
+                    IsPatAttempt = false;
+                    ResetDrive(1800.0f);
+                    return new PlayResult
+                    {
+                        Outcome = PlayOutcomeType.Touchdown,
+                        YardsDelta = yardsGained,
+                        Message = $"¡CONVERSIÓN DE {PatPointsValue} PUNTOS EXITOSA! | Marcador: {HomeScore} - {AwayScore}"
+                    };
+                }
+
+                HomeScore += 6; // Touchdown vale 6 puntos; el HUD abrirá la elección +1 o +2
                 return new PlayResult
                 {
                     Outcome = PlayOutcomeType.Touchdown,
                     YardsDelta = yardsGained,
-                    Message = $"¡TOUCHDOWN! (+7 pts) | Marcador: {HomeScore} - {AwayScore}"
+                    Message = $"¡TOUCHDOWN! (+6 pts) | Elige Punto Extra (+1) o Conversión (+2)"
                 };
+
+
             }
 
             // Caso 3: ¿Logró avanzar hasta o más allá de la línea amarilla de First Down?
@@ -112,6 +147,18 @@ namespace CyberDown.Rules
 
             // Caso 4: Avance parcial o retroceso sin llegar al First Down
             return AdvanceDown(ballEndY, yardsGained, false);
+
+            if (IsPatAttempt)
+            {
+                IsPatAttempt = false;
+                ResetDrive(1800.0f);
+                return new PlayResult
+                {
+                    Outcome = PlayOutcomeType.TurnoverOnDowns,
+                    YardsDelta = yardsGained,
+                    Message = $"¡CONVERSIÓN DE {PatPointsValue} PUNTOS FALLADA! | Marcador: {HomeScore} - {AwayScore}"
+                };
+            }
         }
 
         private PlayResult AdvanceDown(float newScrimmageY, int yardsGained, bool wasIncomplete)
@@ -168,27 +215,45 @@ namespace CyberDown.Rules
 
         public PlayResult ResolveFieldGoal(bool isGood)
         {
+            int pointsAwarded = IsPatAttempt ? PatPointsValue : 3;
+            string kickName = IsPatAttempt ? "PUNTO EXTRA" : "FIELD GOAL";
+            IsPatAttempt = false;
+
             if (isGood)
             {
-                HomeScore += 3;
+                HomeScore += pointsAwarded;
                 ResetDrive(1800.0f);
                 return new PlayResult
                 {
-                    Outcome = PlayOutcomeType.Touchdown, // Reutilizamos el flujo de anotación
+                    Outcome = PlayOutcomeType.Touchdown,
                     YardsDelta = 0,
-                    Message = $"¡FIELD GOAL BUENO! (+3 pts) | Marcador: {HomeScore} - {AwayScore}"
+                    Message = $"¡{kickName} BUENO! (+{pointsAwarded} pts) | Marcador: {HomeScore} - {AwayScore}"
                 };
             }
-            else
+
+            ResetDrive(1800.0f);
+            return new PlayResult
             {
-                ResetDrive(1800.0f);
-                return new PlayResult
-                {
-                    Outcome = PlayOutcomeType.TurnoverOnDowns,
-                    YardsDelta = 0,
-                    Message = "¡FIELD GOAL FALLADO! Cambio de posesión."
-                };
-            }
+                Outcome = PlayOutcomeType.TurnoverOnDowns,
+                YardsDelta = 0,
+                Message = $"¡{kickName} FALLADO! | Marcador: {HomeScore} - {AwayScore}"
+            };
         }
+
+        public bool AdvanceQuarterIfExpired()
+        {
+            if (QuarterTimeRemaining > 0.0f) return false;
+
+            if (Quarter < 4)
+            {
+                Quarter++;
+                QuarterTimeRemaining = 180.0f; // Reinicia 3 minutos para el siguiente cuarto
+                return true;
+            }
+
+            return false; // Ya terminó el Q4 (Fin del partido)
+        }
+
+        public bool IsGameOver => Quarter >= 4 && QuarterTimeRemaining <= 0.0f;
     }
 }

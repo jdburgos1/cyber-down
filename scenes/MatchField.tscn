@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://cjr48pqgxlwtu" path="res://src/PlayManager.cs" id="4_duu2g"]
 [ext_resource type="PackedScene" uid="uid://i8l6pm706em6" path="res://scenes/Defender.tscn" id="5_jv5fc"]
 [ext_resource type="Script" uid="uid://d31dhtyv7tx4i" path="res://src/SpecialTeamsController.cs" id="6_yyyb1"]
+[ext_resource type="Script" uid="uid://sqimvodikirb" path="res://src/UI/HudController.cs" id="7_jkfn6"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_45su5"]
 
@@ -85,12 +86,13 @@ TargetReceiver = NodePath("../WideReceiver2")
 position = Vector2(1204, 1645)
 TargetReceiver = NodePath("../WideReceiver3")
 
-[node name="PlayManager" type="Node" parent="." unique_id=926178547 node_paths=PackedStringArray("QuarterbackNode", "Receivers", "Defenders", "MainCamera", "LineOfScrimmageVisual", "FirstDownLineVisual", "SpecialTeams")]
+[node name="PlayManager" type="Node" parent="." unique_id=926178547 node_paths=PackedStringArray("QuarterbackNode", "Receivers", "Defenders", "MainCamera", "Hud", "LineOfScrimmageVisual", "FirstDownLineVisual", "SpecialTeams")]
 script = ExtResource("4_duu2g")
 QuarterbackNode = NodePath("../Quarterback")
 Receivers = [NodePath("../WideReceiver1"), NodePath("../WideReceiver2"), NodePath("../WideReceiver3")]
 Defenders = [NodePath("../Defender1"), NodePath("../Defender2"), NodePath("../Defender3")]
 MainCamera = NodePath("../Camera2D")
+Hud = NodePath("../MatchHUD")
 LineOfScrimmageVisual = NodePath("../LineOfScrimmage")
 FirstDownLineVisual = NodePath("../FirstDownLine")
 SpecialTeams = NodePath("../SpecialTeams")
@@ -107,3 +109,115 @@ position_smoothing_enabled = true
 [node name="SpecialTeams" type="Node2D" parent="." unique_id=1357061279]
 script = ExtResource("6_yyyb1")
 FootballScene = ExtResource("2_jtwsp")
+
+[node name="MatchHUD" type="CanvasLayer" parent="." unique_id=1972583022 node_paths=PackedStringArray("ScoreLabel", "DownLabel", "ClockLabel", "StatusBanner", "PreSnapPanel", "PatChoicePanel")]
+script = ExtResource("7_jkfn6")
+ScoreLabel = NodePath("TopBar/ScoreRow/ScoreLabel")
+DownLabel = NodePath("TopBar/ScoreRow/DownLabel")
+ClockLabel = NodePath("TopBar/ScoreRow/ClockLabel")
+StatusBanner = NodePath("StatusBanner")
+PreSnapPanel = NodePath("PreSnapPanel")
+PatChoicePanel = NodePath("PatChoicePanel")
+
+[node name="StatusBanner" type="Label" parent="MatchHUD" unique_id=1674156930]
+anchors_preset = -1
+anchor_right = 1.0
+offset_top = 75.0
+offset_bottom = 125.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.9019608, 0, 1)
+theme_override_font_sizes/font_size = 22
+text = "ELIGE JUGADA Y PRESIONA SNAP"
+
+[node name="TopBar" type="PanelContainer" parent="MatchHUD" unique_id=1469107518]
+custom_minimum_size = Vector2(0, 64)
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+
+[node name="ScoreRow" type="HBoxContainer" parent="MatchHUD/TopBar" unique_id=590198383]
+layout_mode = 2
+theme_override_constants/separation = 40
+alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="MatchHUD/TopBar/ScoreRow" unique_id=1019195290]
+layout_mode = 2
+text = "CYBER 0 - 0 CPU"
+
+[node name="DownLabel" type="Label" parent="MatchHUD/TopBar/ScoreRow" unique_id=2008228387]
+layout_mode = 2
+text = "1st & 10"
+
+[node name="ClockLabel" type="Label" parent="MatchHUD/TopBar/ScoreRow" unique_id=582161524]
+layout_mode = 2
+text = "03:00"
+
+[node name="PreSnapPanel" type="HBoxContainer" parent="MatchHUD" unique_id=1572786278]
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -70.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 16
+
+[node name="BtnPlay1" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=29408588]
+layout_mode = 2
+text = "1. Cyber Slants"
+
+[node name="BtnPlay2" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=75533602]
+layout_mode = 2
+text = "2. Neon Verticals
+"
+
+[node name="BtnPlay3" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=1934818849]
+layout_mode = 2
+text = "3. Volt Flood"
+
+[node name="BtnFieldGoal" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=2100345586]
+layout_mode = 2
+text = "Field Goal"
+
+[node name="BtnSnap" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=927343331]
+layout_mode = 2
+text = "SNAP"
+
+[node name="PatChoicePanel" type="PanelContainer" parent="MatchHUD" unique_id=1732166500]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -118.5
+offset_top = -54.5
+offset_right = 118.5
+offset_bottom = 54.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PatBox" type="VBoxContainer" parent="MatchHUD/PatChoicePanel" unique_id=318891198]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="MatchHUD/PatChoicePanel/PatBox" unique_id=1106392453]
+layout_mode = 2
+text = "¡Touchdown! Elige conversión: "
+
+[node name="BtnPatKick" type="Button" parent="MatchHUD/PatChoicePanel/PatBox" unique_id=1789700356]
+layout_mode = 2
+text = "Patada Punto Extra (+1)"
+
+[node name="BtnTwoPoint" type="Button" parent="MatchHUD/PatChoicePanel/PatBox" unique_id=30036648]
+layout_mode = 2
+text = "Conversión 2 puntos (+2)"
+
+[connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnPlay1" to="MatchHUD" method="_OnPlay1Pressed"]
+[connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnPlay2" to="MatchHUD" method="_OnPlay2Pressed"]
+[connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnPlay3" to="MatchHUD" method="_OnPlay3Pressed"]
+[connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnFieldGoal" to="MatchHUD" method="_OnFieldGoalPressed"]
+[connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnSnap" to="MatchHUD" method="_OnSnapPressed"]
+[connection signal="pressed" from="MatchHUD/PatChoicePanel/PatBox/BtnPatKick" to="MatchHUD" method="_OnPatKickPressed"]
+[connection signal="pressed" from="MatchHUD/PatChoicePanel/PatBox/BtnTwoPoint" to="MatchHUD" method="_OnTwoPointPressed"]
