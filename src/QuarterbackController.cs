@@ -38,15 +38,28 @@ namespace CyberDown.Players
         }
 
         // _UnhandledInput detecta clics o teclas que no fueron capturados por botones de interfaz
-        public override void _Input(InputEvent @event)
+        /*public override void _UnhandledInput(InputEvent @event)
         {
-
-            // Solo puede lanzar si estamos en InPlay y no ha lanzado ya
             if (PlayManager.Instance == null || PlayManager.Instance.CurrentState != PlayState.InPlay || _hasThrown)
                 return;
 
             if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
             {
+                ThrowBall(GetGlobalMousePosition());
+            }
+        }*/
+
+        public override void _Input(InputEvent @event)
+        {
+            if (PlayManager.Instance == null || PlayManager.Instance.CurrentState != PlayState.InPlay || _hasThrown)
+                return;
+
+            if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
+            {
+                // Si el clic cayó dentro del joystick o del botón táctil, no lanzamos pase
+                if (CyberDown.UI.TouchControls.Instance != null && CyberDown.UI.TouchControls.Instance.IsPointOverControls(mouseEvent.Position))
+                    return;
+
                 ThrowBall(GetGlobalMousePosition());
             }
         }

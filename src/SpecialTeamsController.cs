@@ -70,14 +70,16 @@ namespace CyberDown.Gameplay
         {
             if (CurrentPhase == KickPhase.Inactive || CurrentPhase == KickPhase.BallInAir) return;
 
-            if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Space)
+            bool isSpacePressed = @event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Space;
+            bool isActionPressed = @event.IsActionPressed("snap_ball");
+
+            if (isSpacePressed || isActionPressed)
             {
-                GetViewport().SetInputAsHandled(); // Evita que Espacio dispare otra acción en PlayManager
+                GetViewport().SetInputAsHandled();
 
                 if (CurrentPhase == KickPhase.AimingDirection)
                 {
                     CurrentPhase = KickPhase.ChargingPower;
-                    GD.Print($"Dirección fijada ({_directionCursor:F2}). Presiona [ESPACIO] para POTENCIA.");
                 }
                 else if (CurrentPhase == KickPhase.ChargingPower)
                 {
@@ -120,6 +122,7 @@ namespace CyberDown.Gameplay
             GD.Print($"¡PATADA! Potencia: {(int)(_powerValue * 100)}%");
         }
 
+
         // Dibujo vectorial limpio del medidor de patada directamente sobre el césped
         public override void _Draw()
         {
@@ -157,6 +160,19 @@ namespace CyberDown.Gameplay
             };
             Visible = true;
             GD.Print("FIELD GOAL: Presiona [ESPACIO] para dirección y luego potencia hacia los postes dorados.");
+        }
+
+
+        public void AdvanceKickStep()
+        {
+            if (CurrentPhase == KickPhase.AimingDirection)
+            {
+                CurrentPhase = KickPhase.ChargingPower;
+            }
+            else if (CurrentPhase == KickPhase.ChargingPower)
+            {
+                ExecuteKick();
+            }
         }
     }
 }

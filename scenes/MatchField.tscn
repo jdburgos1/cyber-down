@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://i8l6pm706em6" path="res://scenes/Defender.tscn" id="5_jv5fc"]
 [ext_resource type="Script" uid="uid://d31dhtyv7tx4i" path="res://src/SpecialTeamsController.cs" id="6_yyyb1"]
 [ext_resource type="Script" uid="uid://sqimvodikirb" path="res://src/UI/HudController.cs" id="7_jkfn6"]
+[ext_resource type="Script" uid="uid://dxvlnfh4ecq0g" path="res://src/UI/TouchControls.CS" id="8_ybcnm"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_45su5"]
 
@@ -134,6 +135,7 @@ custom_minimum_size = Vector2(0, 64)
 anchors_preset = 10
 anchor_right = 1.0
 grow_horizontal = 2
+mouse_filter = 2
 
 [node name="ScoreRow" type="HBoxContainer" parent="MatchHUD/TopBar" unique_id=590198383]
 layout_mode = 2
@@ -161,27 +163,33 @@ offset_top = -70.0
 offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 0
+mouse_filter = 0
 theme_override_constants/separation = 16
 
 [node name="BtnPlay1" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=29408588]
 layout_mode = 2
+focus_mode = 0
 text = "1. Cyber Slants"
 
 [node name="BtnPlay2" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=75533602]
 layout_mode = 2
+focus_mode = 0
 text = "2. Neon Verticals
 "
 
 [node name="BtnPlay3" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=1934818849]
 layout_mode = 2
+focus_mode = 0
 text = "3. Volt Flood"
 
 [node name="BtnFieldGoal" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=2100345586]
 layout_mode = 2
+focus_mode = 0
 text = "Field Goal"
 
 [node name="BtnSnap" type="Button" parent="MatchHUD/PreSnapPanel" unique_id=927343331]
 layout_mode = 2
+focus_mode = 0
 text = "SNAP"
 
 [node name="PatChoicePanel" type="PanelContainer" parent="MatchHUD" unique_id=1732166500]
@@ -208,11 +216,64 @@ text = "¡Touchdown! Elige conversión: "
 
 [node name="BtnPatKick" type="Button" parent="MatchHUD/PatChoicePanel/PatBox" unique_id=1789700356]
 layout_mode = 2
+focus_mode = 0
 text = "Patada Punto Extra (+1)"
 
 [node name="BtnTwoPoint" type="Button" parent="MatchHUD/PatChoicePanel/PatBox" unique_id=30036648]
 layout_mode = 2
+focus_mode = 0
 text = "Conversión 2 puntos (+2)"
+
+[node name="TouchControls" type="Control" parent="MatchHUD" unique_id=1713332902 node_paths=PackedStringArray("JoystickBase", "JoystickKnob", "ActionButton")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_ybcnm")
+JoystickBase = NodePath("JoystickBase")
+JoystickKnob = NodePath("JoystickBase/JoystickKnob")
+ActionButton = NodePath("BtnActionKickSnap")
+
+[node name="JoystickBase" type="Panel" parent="MatchHUD/TouchControls" unique_id=1137611024]
+clip_contents = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 50.0
+offset_top = -220.0
+offset_right = 190.0
+offset_bottom = -80.0
+grow_vertical = 0
+
+[node name="JoystickKnob" type="ColorRect" parent="MatchHUD/TouchControls/JoystickBase" unique_id=1993241926]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 48.0
+offset_right = 92.0
+offset_bottom = 92.0
+color = Color(0, 0.9411765, 1, 1)
+
+[node name="BtnActionKickSnap" type="Button" parent="MatchHUD/TouchControls" unique_id=741301323]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -177.0
+offset_top = -210.0
+offset_right = -50.0
+offset_bottom = -100.0
+grow_horizontal = 0
+grow_vertical = 0
+pivot_offset = Vector2(62, 55)
+focus_mode = 0
+mouse_filter = 2
+text = "SNAP / PATADA"
 
 [connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnPlay1" to="MatchHUD" method="_OnPlay1Pressed"]
 [connection signal="pressed" from="MatchHUD/PreSnapPanel/BtnPlay2" to="MatchHUD" method="_OnPlay2Pressed"]

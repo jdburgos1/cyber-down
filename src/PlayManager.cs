@@ -140,6 +140,14 @@ namespace CyberDown.Gameplay
 
         public override void _Input(InputEvent @event)
         {
+            // 1. Acción abstracta de Snap (funciona tanto con tecla Espacio como con el botón táctil)
+            if (CurrentState == PlayState.PreSnap && @event.IsActionPressed("snap_ball"))
+            {
+                StartSnap();
+                return;
+            }
+
+            // 2. Atajos de teclado en PC
             if (@event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
                 return;
 
@@ -150,8 +158,7 @@ namespace CyberDown.Gameplay
                 else if (keyEvent.Keycode == Key.Key3) SelectPlay(2);
                 else if (keyEvent.Keycode == Key.K) StartKickoff();
                 else if (keyEvent.Keycode == Key.G) StartFieldGoal();
-                else if (keyEvent.Keycode == Key.Space || @event.IsActionPressed("snap_ball"))
-                    StartSnap();
+                else if (keyEvent.Keycode == Key.Space) StartSnap();
             }
             else if (CurrentState == PlayState.PlayDead && keyEvent.Keycode == Key.R)
             {
@@ -176,6 +183,19 @@ namespace CyberDown.Gameplay
             _activeBallCarrier = QuarterbackNode;
             _furthestBallY = Rules.LineOfScrimmageY;
             RefreshHud("¡SNAP! Jugada en marcha");
+        }
+
+       
+        public void TriggerPrimaryAction()
+        {
+            if (CurrentState == PlayState.PreSnap)
+            {
+                StartSnap();
+            }
+            else if (CurrentState == PlayState.Kickoff && SpecialTeams != null)
+            {
+                SpecialTeams.AdvanceKickStep();
+            }
         }
 
 
