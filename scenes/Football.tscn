@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://clytj5rh7s0qo"]
 
 [ext_resource type="Script" uid="uid://cudme3ke44qmn" path="res://src/Football.cs" id="1_isftf"]
+[ext_resource type="Texture2D" uid="uid://bdj2vhdb7duql" path="res://assets/sprites/football.png" id="2_jyjyu"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_45su5"]
 
@@ -16,11 +17,17 @@ offset_bottom = 5.0
 color = Color(0, 0, 0, 0.5647059)
 
 [node name="BallVisual" type="ColorRect" parent="." unique_id=347162886]
+self_modulate = Color(1, 1, 1, 0)
 offset_left = -8.0
 offset_top = -5.0
 offset_right = 8.0
 offset_bottom = 5.0
 color = Color(1, 0.48235294, 0, 1)
+
+[node name="BallSprite" type="Sprite2D" parent="BallVisual" unique_id=787362465]
+texture_filter = 1
+scale = Vector2(4, 4)
+texture = ExtResource("2_jyjyu")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1292604295]
 shape = SubResource("CircleShape2D_45su5")

@@ -3,13 +3,74 @@
 [ext_resource type="Script" uid="uid://dvdg4c2ibnvxc" path="res://src/QuarterbackController.cs" id="1_yvf72"]
 [ext_resource type="PackedScene" uid="uid://clytj5rh7s0qo" path="res://scenes/Football.tscn" id="2_jtwsp"]
 [ext_resource type="PackedScene" uid="uid://bxbb4bhx2regp" path="res://scenes/WideReceiver.tscn" id="3_52mji"]
+[ext_resource type="Texture2D" uid="uid://dhpffensq8lcb" path="res://assets/sprites/player_cyan_sheet.png" id="3_dbhmg"]
 [ext_resource type="Script" uid="uid://cjr48pqgxlwtu" path="res://src/PlayManager.cs" id="4_duu2g"]
+[ext_resource type="Texture2D" uid="uid://bdj2vhdb7duql" path="res://assets/sprites/football.png" id="4_i7pse"]
+[ext_resource type="Texture2D" uid="uid://ctybbgngl08hy" path="res://assets/sprites/selection_ring.png" id="5_ea6ua"]
 [ext_resource type="PackedScene" uid="uid://i8l6pm706em6" path="res://scenes/Defender.tscn" id="5_jv5fc"]
 [ext_resource type="Script" uid="uid://d31dhtyv7tx4i" path="res://src/SpecialTeamsController.cs" id="6_yyyb1"]
 [ext_resource type="Script" uid="uid://sqimvodikirb" path="res://src/UI/HudController.cs" id="7_jkfn6"]
 [ext_resource type="Script" uid="uid://dxvlnfh4ecq0g" path="res://src/UI/TouchControls.CS" id="8_ybcnm"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_45su5"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dbhmg"]
+atlas = ExtResource("3_dbhmg")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i7pse"]
+atlas = ExtResource("3_dbhmg")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ea6ua"]
+atlas = ExtResource("3_dbhmg")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0146s"]
+atlas = ExtResource("3_dbhmg")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_svknf"]
+atlas = ExtResource("3_dbhmg")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_88roc"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dbhmg")
+}],
+"loop": 0,
+"name": &"catch",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i7pse")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ea6ua")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0146s")
+}],
+"loop": 1,
+"name": &"run",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_svknf")
+}],
+"loop": 0,
+"name": &"throw",
+"speed": 5.0
+}]
 
 [node name="MatchField" type="Node2D" unique_id=1459911152]
 
@@ -56,6 +117,7 @@ script = ExtResource("1_yvf72")
 FootballScene = ExtResource("2_jtwsp")
 
 [node name="VisualPlaceholder" type="ColorRect" parent="Quarterback" unique_id=1024322259]
+visible = false
 offset_left = -14.0
 offset_top = -14.0
 offset_right = 14.0
@@ -65,6 +127,30 @@ color = Color(0, 0.9411765, 1, 1)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Quarterback" unique_id=93607533]
 position = Vector2(174, 188)
 shape = SubResource("RectangleShape2D_45su5")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Quarterback" unique_id=947209155]
+z_index = 1
+texture_filter = 1
+scale = Vector2(3, 3)
+sprite_frames = SubResource("SpriteFrames_88roc")
+animation = &"idle"
+
+[node name="BallSocket" type="Marker2D" parent="Quarterback" unique_id=553570937]
+position = Vector2(27, 12)
+
+[node name="HeldBall" type="Sprite2D" parent="Quarterback/BallSocket" unique_id=497006075]
+z_index = 2
+texture_filter = 1
+rotation = 1.5707964
+scale = Vector2(3, 3)
+texture = ExtResource("4_i7pse")
+
+[node name="SelectionRing" type="Sprite2D" parent="Quarterback" unique_id=747109882]
+z_as_relative = false
+texture_filter = 1
+position = Vector2(0, 36)
+scale = Vector2(3, 3)
+texture = ExtResource("5_ea6ua")
 
 [node name="WideReceiver1" parent="." unique_id=821040302 instance=ExtResource("3_52mji")]
 position = Vector2(176, 2324)

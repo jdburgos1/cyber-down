@@ -25,7 +25,23 @@ namespace CyberDown.Gameplay
         public override void _Ready()
         {
             _ballVisual = GetNode<Control>("BallVisual");
+
+            Sprite2D ballSprite =
+                GetNode<Sprite2D>("BallVisual/BallSprite");
+
+            // Ocultar el rectángulo provisional
+            _ballVisual.SelfModulate = new Color(1, 1, 1, 0);
+
+            // Centrar el sprite y su punto de escalado
+            _ballVisual.PivotOffset = _ballVisual.Size / 2.0f;
+            ballSprite.Position = _ballVisual.Size / 2.0f;
+
+            ballSprite.Centered = true;
+
+            ballSprite.TextureFilter =
+                CanvasItem.TextureFilterEnum.Nearest;
         }
+
 
         public void Launch(Vector2 from, Vector2 to, float customSpeed = 600.0f, float customArcHeight = 85.0f)
         {
@@ -79,10 +95,26 @@ namespace CyberDown.Gameplay
             GlobalPosition = _startPos.Lerp(_targetPos, progress);
 
             CurrentHeightZ = Mathf.Sin(progress * Mathf.Pi) * MaxArcHeight;
-            _ballVisual.Position = new Vector2(-7, -4 - CurrentHeightZ);
+            // Posicionar el balón por encima de su sombra
+            Vector2 visualCenter = ToLocal(
+                GlobalPosition + Vector2.Up * CurrentHeightZ
+            );
 
-            float scaleFactor = 1.0f + (CurrentHeightZ / MaxArcHeight) * 0.45f;
-            _ballVisual.Scale = new Vector2(scaleFactor, scaleFactor);
+            _ballVisual.Position =
+                visualCenter - _ballVisual.PivotOffset;
+
+            // Aumentar ligeramente el tamaño durante el vuelo
+            float scaleFactor = 1.0f;
+
+            if (MaxArcHeight > 0.0f)
+            {
+                scaleFactor +=
+                    (CurrentHeightZ / MaxArcHeight) * 0.45f;
+            }
+
+            _ballVisual.Scale =
+                new Vector2(scaleFactor, scaleFactor);
+
 
             if (progress >= 1.0f)
             {

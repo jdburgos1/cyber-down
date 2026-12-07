@@ -1,5 +1,5 @@
 using Godot;
-using CyberDown.Gameplay; // Importamos el namespace donde está Football
+using CyberDown.Gameplay;
 
 namespace CyberDown.Players
 {
@@ -9,56 +9,167 @@ namespace CyberDown.Players
         [Export] public float Acceleration { get; set; } = 1400.0f;
         [Export] public float Friction { get; set; } = 1100.0f;
 
-        // Arrastraremos aquí la escena Football.tscn desde el Inspector
         [Export] public PackedScene FootballScene { get; set; }
 
+        // Tiempo de preparación antes de soltar el balón
+        [Export] public float ThrowReleaseDelay { get; set; } = 0.10f;
+
         private bool _hasThrown = false;
+        private bool _throwPending = false;
+        private float _throwTimer = 0.0f;
+        private Vector2 _throwTarget;
+
+        private AnimatedSprite2D _sprite;
+        private Marker2D _ballSocket;
+        private Sprite2D _heldBall;
+
+        public override void _Ready()
+        {
+            _sprite = GetNode<AnimatedSprite2D>("AnimatedSprite2D");
+
+            _ballSocket = GetNode<Marker2D>("BallSocket");
+
+            _heldBall = GetNode<Sprite2D>("BallSocket/HeldBall");
+
+            _sprite.Play("idle");
+
+            UpdateHeldBall();
+        }
+
+        private bool IsPlayActive()
+        {
+            return PlayManager.Instance != null &&
+                   PlayManager.Instance.CurrentState == PlayState.InPlay;
+        }
 
         public override void _PhysicsProcess(double delta)
         {
-
-            // Solo permitimos mover al QB cuando la jugada está en curso y aún no ha lanzado
-            if (PlayManager.Instance == null || PlayManager.Instance.CurrentState != PlayState.InPlay || _hasThrown)
-            {
-                Velocity = Velocity.MoveToward(Vector2.Zero, Friction * (float)delta);
-                MoveAndSlide();
-                return;
-            }
-
             float dt = (float)delta;
-            Vector2 inputDirection = Input.GetVector("move_left", "move_right", "move_up", "move_down");
-            Vector2 targetVelocity = inputDirection * MaxSpeed;
 
-            if (inputDirection != Vector2.Zero)
-                Velocity = Velocity.MoveToward(targetVelocity, Acceleration * dt);
+            // Movimiento original del quarterback
+            if (!IsPlayActive() || _hasThrown)
+            {
+                Velocity = Velocity.MoveToward(
+                    Vector2.Zero, Friction * dt);
+            }
             else
-                Velocity = Velocity.MoveToward(Vector2.Zero, Friction * dt);
+            {
+                Vector2 inputDirection = Input.GetVector(
+                    "move_left",
+                    "move_right",
+                    "move_up",
+                    "move_down"
+                );
+
+                Vector2 targetVelocity = inputDirection * MaxSpeed;
+
+                if (inputDirection != Vector2.Zero)
+                {
+                    Velocity = Velocity.MoveToward(
+                        targetVelocity, Acceleration * dt);
+                }
+                else
+                {
+                    Velocity = Velocity.MoveToward(
+                        Vector2.Zero, Friction * dt);
+                }
+            }
 
             MoveAndSlide();
+
+            // Controlar la preparación del lanzamiento
+            if (_throwPending)
+            {
+                if (!IsPlayActive())
+                {
+                    _throwPending = false;
+                }
+                else
+                {
+                    _throwTimer -= dt;
+
+                    if (_throwTimer <= 0.0f)
+                        ReleaseBall();
+                }
+            }
+
+            UpdateAnimation();
+            UpdateHeldBall();
         }
 
-        // _UnhandledInput detecta clics o teclas que no fueron capturados por botones de interfaz
-        /*public override void _UnhandledInput(InputEvent @event)
+        private void UpdateAnimation()
         {
-            if (PlayManager.Instance == null || PlayManager.Instance.CurrentState != PlayState.InPlay || _hasThrown)
+            // No interrumpir animaciones de acción
+            if (_throwPending)
                 return;
 
-            if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
+            if (_sprite.IsPlaying() &&
+                (_sprite.Animation == "throw" ||
+                 _sprite.Animation == "catch"))
             {
-                ThrowBall(GetGlobalMousePosition());
+                return;
             }
-        }*/
+
+            if (Velocity.Length() > 5.0f)
+                _sprite.Play("run");
+            else
+                _sprite.Play("idle");
+        }
+
+        private void UpdateHeldBall()
+        {
+            // Mostrar el balón únicamente durante la posesión
+            _heldBall.Visible = IsPlayActive() &&
+                                (!_hasThrown || _throwPending);
+
+            if (!_heldBall.Visible)
+                return;
+
+            // Posición del balón al preparar el lanzamiento
+            if (_throwPending)
+            {
+                _ballSocket.Position = new Vector2(24, -21);
+                _heldBall.RotationDegrees = -35.0f;
+                return;
+            }
+
+            // Posición del balón durante la carrera
+            if (_sprite.Animation == "run")
+            {
+                if (_sprite.Frame == 0)
+                {
+                    _ballSocket.Position = new Vector2(27, 15);
+                }
+                else
+                {
+                    _ballSocket.Position = new Vector2(27, 6);
+                }
+
+                _heldBall.RotationDegrees = 90.0f;
+            }
+            else
+            {
+                // Posición de reposo
+                _ballSocket.Position = new Vector2(27, 12);
+                _heldBall.RotationDegrees = 90.0f;
+            }
+        }
 
         public override void _Input(InputEvent @event)
         {
-            if (PlayManager.Instance == null || PlayManager.Instance.CurrentState != PlayState.InPlay || _hasThrown)
+            if (!IsPlayActive() || _hasThrown)
                 return;
 
-            if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
+            if (@event is InputEventMouseButton mouseEvent &&
+                mouseEvent.Pressed &&
+                mouseEvent.ButtonIndex == MouseButton.Left)
             {
-                // Si el clic cayó dentro del joystick o del botón táctil, no lanzamos pase
-                if (CyberDown.UI.TouchControls.Instance != null && CyberDown.UI.TouchControls.Instance.IsPointOverControls(mouseEvent.Position))
+                if (CyberDown.UI.TouchControls.Instance != null &&
+                    CyberDown.UI.TouchControls.Instance
+                    .IsPointOverControls(mouseEvent.Position))
+                {
                     return;
+                }
 
                 ThrowBall(GetGlobalMousePosition());
             }
@@ -66,20 +177,60 @@ namespace CyberDown.Players
 
         private void ThrowBall(Vector2 targetPosition)
         {
-            if (FootballScene == null) return;
+            if (FootballScene == null)
+                return;
 
-            _hasThrown = true; // Evita lanzar múltiples balones en la misma jugada
+            _hasThrown = true;
+            _throwPending = true;
+            _throwTarget = targetPosition;
+            _throwTimer = ThrowReleaseDelay;
 
-            // Instanciamos una copia del balón y la añadimos a la escena principal (GetParent())
+            // Levantar el brazo antes de lanzar
+            _sprite.Stop();
+            _sprite.Play("throw");
+
+            UpdateHeldBall();
+        }
+
+        private void ReleaseBall()
+        {
+            _throwPending = false;
+
+            // Obtener la posición de salida desde la mano
+            Vector2 releasePosition = _ballSocket.GlobalPosition;
+
+            // Ocultar el balón sostenido
+            _heldBall.Visible = false;
+
+            // Crear el balón independiente
             Football ball = FootballScene.Instantiate<Football>();
+
             GetParent().AddChild(ball);
-            ball.Launch(GlobalPosition, targetPosition);
+
+            ball.Launch(releasePosition, _throwTarget);
+        }
+
+        public void PlayCatchAnimation()
+        {
+            _sprite.Stop();
+            _sprite.Play("catch");
         }
 
         public void ResetPlayer()
         {
             _hasThrown = false;
+            _throwPending = false;
+            _throwTimer = 0.0f;
+
             Velocity = Vector2.Zero;
+
+            if (_sprite != null)
+            {
+                _sprite.Stop();
+                _sprite.Play("idle");
+
+                UpdateHeldBall();
+            }
         }
     }
 }
