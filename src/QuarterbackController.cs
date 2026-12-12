@@ -22,9 +22,14 @@ namespace CyberDown.Players
         private AnimatedSprite2D _sprite;
         private Marker2D _ballSocket;
         private Sprite2D _heldBall;
+        private bool _isTackled = false;
+        private Sprite2D _selectionRing;
+
+        public bool HasBall => !_hasThrown || _throwPending;
 
         public override void _Ready()
         {
+            _selectionRing = GetNodeOrNull<Sprite2D>("SelectionRing");
             _sprite = GetNode<AnimatedSprite2D>("AnimatedSprite2D");
 
             _ballSocket = GetNode<Marker2D>("BallSocket");
@@ -44,6 +49,11 @@ namespace CyberDown.Players
 
         public override void _PhysicsProcess(double delta)
         {
+            if (_isTackled)
+            {
+                Velocity = Vector2.Zero;
+                return;
+            }
             float dt = (float)delta;
 
             // Movimiento original del quarterback
@@ -216,8 +226,57 @@ namespace CyberDown.Players
             _sprite.Play("catch");
         }
 
+        public void PlayTackledAnimation()
+        {
+            _isTackled = true;
+            _hasThrown = true;
+            _throwPending = false;
+            _throwTimer = 0.0f;
+
+            Velocity = Vector2.Zero;
+
+            _heldBall.Hide();
+
+            _sprite.FlipH = false;
+            _sprite.Stop();
+            _sprite.Play("tackled");
+        }
+
+        public override void _Process(double delta)
+        {
+            UpdateSelectionRing();
+        }
+
+        private void UpdateSelectionRing()
+        {
+            if (_selectionRing == null)
+                return;
+
+            var manager = PlayManager.Instance;
+
+            if (manager == null)
+            {
+                _selectionRing.Hide();
+                return;
+            }
+
+            bool isPreSnap =
+                manager.CurrentState == PlayState.PreSnap;
+
+            bool isControllingQB =
+                manager.CurrentState == PlayState.InPlay &&
+                manager.ActiveBallCarrier == this &&
+                HasBall;
+
+            _selectionRing.Visible =
+                !_isTackled &&
+                (isPreSnap || isControllingQB);
+        }
+
+
         public void ResetPlayer()
         {
+            _isTackled = false;
             _hasThrown = false;
             _throwPending = false;
             _throwTimer = 0.0f;

@@ -10,18 +10,23 @@ namespace CyberDown.Players
         [Export] public Node2D TargetReceiver { get; set; }
         [Export] public Node2D QuarterbackNode { get; set; }
 
-        private readonly Vector2 _coverageOffset = new Vector2(0, -80);
+        private readonly Vector2 _coverageOffset =
+            new Vector2(0, -80);
+
         private Area2D _tackleZone;
 
         public override void _Ready()
         {
             _tackleZone = GetNode<Area2D>("TackleZone");
-            _tackleZone.BodyEntered += OnBodyEnteredTackleZone;
+
+            _tackleZone.BodyEntered +=
+                OnBodyEnteredTackleZone;
         }
 
         public override void _PhysicsProcess(double delta)
         {
-            if (PlayManager.Instance == null || TargetReceiver == null) return;
+            if (PlayManager.Instance == null || TargetReceiver == null)
+                return;
 
             PlayState state = PlayManager.Instance.CurrentState;
 
@@ -31,46 +36,80 @@ namespace CyberDown.Players
                 return;
             }
 
-            // 1. Mientras el pase no se haya completado (InPlay)
             if (state == PlayState.InPlay)
             {
-                // Si el QB cruza la línea de scrimmage corriendo con el balón, el defensa abandona cobertura y lo ataca
-                bool qbIsRunningPastLos = QuarterbackNode != null &&
-                                          QuarterbackNode.GlobalPosition.Y < PlayManager.Instance.Rules.LineOfScrimmageY;
+                QuarterbackController qb =
+                    PlayManager.Instance.ActiveBallCarrier
+                    as QuarterbackController;
 
-                if (qbIsRunningPastLos)
+                if (qb != null && qb.HasBall)
                 {
-                    if (_tackleZone.OverlapsBody(QuarterbackNode) || GlobalPosition.DistanceTo(QuarterbackNode.GlobalPosition) <= 36.0f)
+                    float distance =
+                        GlobalPosition.DistanceTo(qb.GlobalPosition);
+
+                    // Detectar contacto en cualquier parte del campo.
+                    bool canTackle =
+                        _tackleZone.OverlapsBody(qb) ||
+                        distance <= 36.0f;
+
+                    if (canTackle)
                     {
-                        PlayManager.Instance.EndPlay("¡SACK! Quarterback tacleado.");
+                        if (PlayManager.Instance.TryEndTackle( qb,"¡Quarterback tacleado!"))
+                        {
+                            Velocity = Vector2.Zero;
+                            return;
+                        }
+                    }
+
+                    // Abandonar cobertura si el QB cruza la línea.
+                    if (qb.GlobalPosition.Y < PlayManager.Instance.Rules.LineOfScrimmageY)
+                    {
+                        MoveTowardsPoint(
+                            qb.GlobalPosition,
+                            PursuitSpeed
+                        );
+
                         return;
                     }
-                    MoveTowardsPoint(QuarterbackNode.GlobalPosition, PursuitSpeed);
                 }
-                else
-                {
-                    // Cobertura normal sobre el receptor
-                    Vector2 guardPoint = TargetReceiver.GlobalPosition + _coverageOffset;
-                    MoveTowardsPoint(guardPoint, CoverageSpeed);
-                }
+
+                // Mantener la cobertura normal del receptor.
+                Vector2 guardPoint = TargetReceiver.GlobalPosition + _coverageOffset;
+
+                MoveTowardsPoint(guardPoint, CoverageSpeed);
             }
-            // 2. Si el receptor atrapó el balón (BallCaught), lo persigue y taclea
+
+
+            // Perseguir al receptor con posesión.
             else if (state == PlayState.BallCaught)
             {
-                Node2D carrier = PlayManager.Instance.ActiveBallCarrier;
-                if (carrier == null) return;
+                Node2D carrier =
+                    PlayManager.Instance.ActiveBallCarrier;
+
+                if (carrier == null)
+                    return;
 
                 if (_tackleZone.OverlapsBody(carrier))
                 {
-                    PlayManager.Instance.EndPlay("¡CRACK! Tacleada completada.");
-                    return;
+                    if (PlayManager.Instance.TryEndTackle(
+                        carrier,
+                        "¡CRACK! Tacleada completada."))
+                    {
+                        Velocity = Vector2.Zero;
+                        return;
+                    }
                 }
 
-                MoveTowardsPoint(carrier.GlobalPosition, PursuitSpeed);
+                MoveTowardsPoint(
+                    carrier.GlobalPosition,
+                    PursuitSpeed
+                );
             }
         }
 
-        private void MoveTowardsPoint(Vector2 destination, float speed)
+        private void MoveTowardsPoint(
+            Vector2 destination,
+            float speed)
         {
             if (GlobalPosition.DistanceTo(destination) < 6.0f)
             {
@@ -78,24 +117,40 @@ namespace CyberDown.Players
                 return;
             }
 
-            Vector2 direction = GlobalPosition.DirectionTo(destination);
+            Vector2 direction =
+                GlobalPosition.DirectionTo(destination);
+
             Velocity = direction * speed;
+
             MoveAndSlide();
         }
 
         private void OnBodyEnteredTackleZone(Node2D body)
         {
-            if (PlayManager.Instance == null) return;
-            PlayState state = PlayManager.Instance.CurrentState;
+            if (PlayManager.Instance == null)
+                return;
 
-            // Solo taclea si el cuerpo que tocó es exactamente el portador activo del balón
-            if (state == PlayState.BallCaught && body == PlayManager.Instance.ActiveBallCarrier)
+            PlayState state =
+                PlayManager.Instance.CurrentState;
+
+            // Tacleo del receptor.
+            if (state == PlayState.BallCaught &&
+                body == PlayManager.Instance.ActiveBallCarrier)
             {
-                PlayManager.Instance.EndPlay("¡CRACK! Tacleada completada.");
+                PlayManager.Instance.TryEndTackle(
+                    body,
+                    "¡CRACK! Tacleada completada."
+                );
             }
-            else if (state == PlayState.InPlay && body == QuarterbackNode)
+
+            // Tacleo del quarterback.
+            else if (state == PlayState.InPlay &&
+                     body == QuarterbackNode)
             {
-                PlayManager.Instance.EndPlay("¡SACK! Quarterback tacleado.");
+                PlayManager.Instance.TryEndTackle(
+                    body,
+                    "¡SACK! Quarterback tacleado."
+                );
             }
         }
 

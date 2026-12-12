@@ -217,6 +217,35 @@ namespace CyberDown.Gameplay
             GD.Print("¡PASE COMPLETO! Corre con el receptor.");
         }
 
+        public bool TryEndTackle(Node2D carrier, string reason)
+        {
+            if (carrier == null || carrier != _activeBallCarrier)
+                return false;
+
+            if (CurrentState == PlayState.BallCaught &&
+                carrier is WideReceiverController receiver &&
+                receiver.HasBall)
+            {
+                receiver.PlayTackledAnimation();
+            }
+
+            else if (CurrentState == PlayState.InPlay &&
+                     carrier is QuarterbackController quarterback &&
+                     quarterback.HasBall)
+            {
+                quarterback.PlayTackledAnimation();
+            }
+
+            else
+            {
+                return false;
+            }
+
+            EndPlay(reason);
+
+            return true;
+        }
+
 
         public void EndPlay(string reason, bool isIncomplete = false)
         {

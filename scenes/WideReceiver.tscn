@@ -1,17 +1,122 @@
 [gd_scene format=3 uid="uid://bxbb4bhx2regp"]
 
 [ext_resource type="Script" uid="uid://6sh7liv68ru1" path="res://src/WideReceiverController.cs" id="1_78j71"]
+[ext_resource type="Texture2D" uid="uid://chfyg404smscr" path="res://assets/sprites/receiver_cyan_sheet.png" id="2_inyqk"]
+[ext_resource type="Shader" uid="uid://c0ry86agh1w7u" path="res://assets/sprites/shaders/selection_ring.gdshader" id="3_hfs1w"]
+[ext_resource type="Texture2D" uid="uid://ctybbgngl08hy" path="res://assets/sprites/selection_ring.png" id="4_y2tld"]
+[ext_resource type="Texture2D" uid="uid://bdj2vhdb7duql" path="res://assets/sprites/football.png" id="5_y2tld"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_45su5"]
 size = Vector2(26, 26)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iw5d2"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_quvjo"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cgrdj"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(160, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8xrhj"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vt7s3"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bkhid"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hfs1w"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(192, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y2tld"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(224, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_drsgv"]
+atlas = ExtResource("2_inyqk")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_h3x70"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iw5d2")
+}],
+"loop": 0,
+"name": &"catch",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_quvjo")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_cgrdj")
+}],
+"loop": 0,
+"name": &"dive_catch",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8xrhj")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vt7s3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bkhid")
+}],
+"loop": 1,
+"name": &"run",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hfs1w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y2tld")
+}],
+"loop": 1,
+"name": &"run_ball",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_drsgv")
+}],
+"loop": 0,
+"name": &"tackled",
+"speed": 5.0
+}]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vt7s3"]
+shader = ExtResource("3_hfs1w")
+shader_parameter/glow_color = Color(1, 0.45, 0.02, 1)
+shader_parameter/glow_strength = 0.8
+shader_parameter/pulse_speed = 1.5
+shader_parameter/pulse_amount = 0.15
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_45su5"]
 radius = 32.0
 
 [node name="WideReceiver" type="CharacterBody2D" unique_id=821040302]
 script = ExtResource("1_78j71")
-RunSpeed = 175.0
-MaxCatchHeight = 55.0
 
 [node name="VisualPlaceholder" type="ColorRect" parent="." unique_id=1263252922]
 offset_left = -13.0
@@ -23,7 +128,33 @@ color = Color(1, 0.9019608, 0, 1)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=410419723]
 shape = SubResource("RectangleShape2D_45su5")
 
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=383979597]
+z_index = 1
+texture_filter = 1
+scale = Vector2(3, 3)
+sprite_frames = SubResource("SpriteFrames_h3x70")
+animation = &"run_ball"
+
+[node name="SelectionRing" type="Sprite2D" parent="." unique_id=749510547]
+z_as_relative = false
+texture_filter = 1
+material = SubResource("ShaderMaterial_vt7s3")
+position = Vector2(0, 36)
+scale = Vector2(3, 3)
+texture = ExtResource("4_y2tld")
+
 [node name="CatchZone" type="Area2D" parent="." unique_id=1218897719]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CatchZone" unique_id=2072666391]
 shape = SubResource("CircleShape2D_45su5")
+
+[node name="BallSocket" type="Marker2D" parent="." unique_id=31366267]
+z_index = -1
+position = Vector2(18, 6)
+
+[node name="HeldBall" type="Sprite2D" parent="BallSocket" unique_id=1712885204]
+z_index = 2
+texture_filter = 1
+rotation = 1.5707964
+scale = Vector2(3, 3)
+texture = ExtResource("5_y2tld")

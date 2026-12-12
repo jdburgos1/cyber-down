@@ -12,6 +12,24 @@ namespace CyberDown.Gameplay
         public bool IsInAir { get; private set; } = false;
         public bool IsKick { get; set; } = false;
 
+        public Vector2 TargetPosition => _targetPos;
+
+        public bool IsDescending => IsInAir && _elapsedTime >= _flightDuration * 0.5f;
+
+        public float TimeRemaining => Mathf.Max(0.0f, _flightDuration - _elapsedTime);
+
+        public float PredictHeight(float secondsAhead)
+        {
+            float progress = Mathf.Clamp(
+                (_elapsedTime + secondsAhead) /
+                Mathf.Max(_flightDuration, 0.001f),
+                0.0f,
+                1.0f
+            );
+
+            return Mathf.Sin(progress * Mathf.Pi) * MaxArcHeight;
+        }
+
         private Vector2 _startPos;
         private Vector2 _targetPos;
         private float _flightDuration;
@@ -24,6 +42,8 @@ namespace CyberDown.Gameplay
 
         public override void _Ready()
         {
+            AddToGroup("football");
+
             _ballVisual = GetNode<Control>("BallVisual");
 
             Sprite2D ballSprite =
