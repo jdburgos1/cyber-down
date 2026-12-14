@@ -527,7 +527,10 @@ namespace CyberDown.Players
             _sprite.FlipH = false;
 
             if (Velocity.Length() > 5.0f)
-                SetAnimation("run");
+                if (_hasBall)
+                    SetAnimation("run_ball");
+                else
+                    SetAnimation("run");
             else
                 SetAnimation("idle");
         }
