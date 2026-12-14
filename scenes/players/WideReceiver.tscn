@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bxbb4bhx2regp"]
 
-[ext_resource type="Script" uid="uid://6sh7liv68ru1" path="res://src/WideReceiverController.cs" id="1_78j71"]
+[ext_resource type="Script" uid="uid://6sh7liv68ru1" path="res://src/Gameplay/Players/WideReceiverController.cs" id="1_78j71"]
 [ext_resource type="Texture2D" uid="uid://chfyg404smscr" path="res://assets/sprites/receiver_cyan_sheet.png" id="2_inyqk"]
 [ext_resource type="Shader" uid="uid://c0ry86agh1w7u" path="res://assets/sprites/shaders/selection_ring.gdshader" id="3_hfs1w"]
 [ext_resource type="Texture2D" uid="uid://ctybbgngl08hy" path="res://assets/sprites/selection_ring.png" id="4_y2tld"]

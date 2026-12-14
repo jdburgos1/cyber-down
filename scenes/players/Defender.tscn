@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://i8l6pm706em6"]
 
-[ext_resource type="Script" uid="uid://c772nmsrr8c05" path="res://src/DefenderController.cs" id="1_r2g7j"]
+[ext_resource type="Script" uid="uid://c772nmsrr8c05" path="res://src/Gameplay/Players/DefenderController.cs" id="1_r2g7j"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_45su5"]
 size = Vector2(26, 26)
