@@ -1,4 +1,5 @@
 using System;
+using CyberDown.Domain.Field;
 
 namespace CyberDown.Rules
 {
@@ -23,10 +24,10 @@ namespace CyberDown.Rules
         public bool IsPatAttempt { get; set; } = false;
         public int PatPointsValue { get; set; } = 1; // 1 para patada, 2 para jugada ofensiva
 
-        // Constantes de escala de la cancha (20 px = 1 yarda)
-        public const float PixelsPerYard = 20.0f;
-        public const float OpponentEndZoneY = 200.0f;
-        public const float OwnEndZoneY = 2200.0f;
+        private const int FirstDownDistanceYards = 10;
+        private const int RestartYardLine = 20;
+
+        public FieldGeometry Field { get; }
 
         // Estado deportivo del partido
         public int Quarter { get; private set; } = 1;
@@ -40,9 +41,10 @@ namespace CyberDown.Rules
         public float FirstDownLineY { get; private set; }
 
 
-        public GameRulesEngine(float startingScrimmageY = 2000.0f)
+        public GameRulesEngine(FieldGeometry field, float startingYardLine = 10f)
         {
-            ResetDrive(startingScrimmageY);
+            Field = field ?? throw new ArgumentNullException(nameof(field));
+            ResetDrive(Field.YardLineFromOwnGoal(startingYardLine));
         }
 
 
@@ -50,7 +52,7 @@ namespace CyberDown.Rules
         {
             CurrentDown = 1;
             LineOfScrimmageY = scrimmageY;
-            FirstDownLineY = Math.Max(OpponentEndZoneY, LineOfScrimmageY - (10 * PixelsPerYard));
+            FirstDownLineY = Math.Max(Field.OpponentGoalLineY, LineOfScrimmageY - Field.YardsToUnits(FirstDownDistanceYards));
         }
 
 
@@ -67,15 +69,16 @@ namespace CyberDown.Rules
         public int GetYardsToGo()
         {
             float pixelsRemaining = LineOfScrimmageY - FirstDownLineY;
-            return Math.Max(1, (int)Math.Round(pixelsRemaining / PixelsPerYard));
+            return Math.Max(1, (int)Math.Round(Field.UnitsToYards(pixelsRemaining)));
         }
 
 
         // Indica en qué yarda del campo estamos (0 a 100)
         public int GetFieldYardLine()
         {
-            float pixelsFromOwnGoal = OwnEndZoneY - LineOfScrimmageY;
-            return Math.Clamp((int)Math.Round(pixelsFromOwnGoal / PixelsPerYard), 0, 100);
+            return Math.Clamp(
+                (int)Math.Round(Field.YardsFromOwnGoal(LineOfScrimmageY)),
+                0, Field.LengthYards);
         }
 
 
@@ -88,7 +91,7 @@ namespace CyberDown.Rules
                 if (IsPatAttempt)
                 {
                     IsPatAttempt = false;
-                    ResetDrive(1800.0f);
+                    ResetDrive(Field.YardLineFromOwnGoal(RestartYardLine));
                     return new PlayResult
                     {
                         Outcome = PlayOutcomeType.TurnoverOnDowns,
@@ -101,16 +104,16 @@ namespace CyberDown.Rules
             }
 
             // Calculamos yardas ganadas (en Godot Y hacia arriba es negativo, así que restamos)
-            int yardsGained = (int)Math.Round((LineOfScrimmageY - ballEndY) / PixelsPerYard);
+            int yardsGained = (int)Math.Round(Field.UnitsToYards(LineOfScrimmageY - ballEndY));
 
             // Caso 2: ¡TOUCHDOWN! (o Conversión de 2 puntos exitosa)
-            if (ballEndY <= OpponentEndZoneY)
+            if (ballEndY <= Field.OpponentGoalLineY)
             {
                 if (IsPatAttempt)
                 {
                     HomeScore += PatPointsValue; // Suma +2 si anotó en conversión
                     IsPatAttempt = false;
-                    ResetDrive(1800.0f);
+                    ResetDrive(Field.YardLineFromOwnGoal(RestartYardLine));
                     return new PlayResult
                     {
                         Outcome = PlayOutcomeType.Touchdown,
@@ -135,7 +138,7 @@ namespace CyberDown.Rules
             {
                 CurrentDown = 1;
                 LineOfScrimmageY = ballEndY;
-                FirstDownLineY = Math.Max(OpponentEndZoneY, LineOfScrimmageY - (10 * PixelsPerYard));
+                FirstDownLineY = Math.Max(Field.OpponentGoalLineY, LineOfScrimmageY - Field.YardsToUnits(FirstDownDistanceYards));
 
                 return new PlayResult
                 {
@@ -151,7 +154,7 @@ namespace CyberDown.Rules
             if (IsPatAttempt)
             {
                 IsPatAttempt = false;
-                ResetDrive(1800.0f);
+                ResetDrive(Field.YardLineFromOwnGoal(RestartYardLine));
                 return new PlayResult
                 {
                     Outcome = PlayOutcomeType.TurnoverOnDowns,
@@ -169,7 +172,7 @@ namespace CyberDown.Rules
             // Si fallamos en 4ta oportunidad, perdemos la posesión (Turnover on Downs)
             if (CurrentDown > 4)
             {
-                ResetDrive(1800.0f);
+                ResetDrive(Field.YardLineFromOwnGoal(RestartYardLine));
                 return new PlayResult
                 {
                     Outcome = PlayOutcomeType.TurnoverOnDowns,
@@ -206,7 +209,7 @@ namespace CyberDown.Rules
 
         private string FormatDistance()
         {
-            if (FirstDownLineY <= OpponentEndZoneY)
+            if (FirstDownLineY <= Field.OpponentGoalLineY)
                 return "Goal";
 
             return GetYardsToGo().ToString();
@@ -222,7 +225,7 @@ namespace CyberDown.Rules
             if (isGood)
             {
                 HomeScore += pointsAwarded;
-                ResetDrive(1800.0f);
+                ResetDrive(Field.YardLineFromOwnGoal(RestartYardLine));
                 return new PlayResult
                 {
                     Outcome = PlayOutcomeType.Touchdown,
@@ -231,7 +234,7 @@ namespace CyberDown.Rules
                 };
             }
 
-            ResetDrive(1800.0f);
+            ResetDrive(Field.YardLineFromOwnGoal(RestartYardLine));
             return new PlayResult
             {
                 Outcome = PlayOutcomeType.TurnoverOnDowns,

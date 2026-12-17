@@ -2,6 +2,7 @@ using Godot;
 using System.Collections.Generic;
 using System.Linq;
 using CyberDown.Rules;
+using CyberDown.Domain.Field;
 using CyberDown.Players;
 using CyberDown.Playbook;
 
@@ -38,8 +39,8 @@ namespace CyberDown.Gameplay
         private List<PlayDefinition> _playbook = new();
         private int _selectedPlayIndex = 0;
 
-        private float _qbOffsetFromLos = 80.0f;
-        private float _defOffsetFromLos = -180.0f;
+        private const float QbOffsetYards = 4f;
+        private const float DefenderOffsetYards = -9f;
 
         public Node2D ActiveBallCarrier => _activeBallCarrier;
 
@@ -51,7 +52,7 @@ namespace CyberDown.Gameplay
         public override void _EnterTree()
         {
             Instance = this;
-            Rules = new GameRulesEngine(2000.0f);
+            Rules = new GameRulesEngine(new FieldGeometry());
             _playbook = PlaybookRepository.LoadPlays();
         }
 
@@ -94,13 +95,13 @@ namespace CyberDown.Gameplay
                     if (carrier.GlobalPosition.Y < _furthestBallY)
                         _furthestBallY = carrier.GlobalPosition.Y;
 
-                    if (_furthestBallY <= GameRulesEngine.OpponentEndZoneY)
+                    if (_furthestBallY <= Rules.Field.OpponentGoalLineY)
                     {
                         EndPlay("Touchdown", isIncomplete: false);
                         return;
                     }
 
-                    if (carrier.GlobalPosition.X <= 14.0f || carrier.GlobalPosition.X >= 1266.0f)
+                    if (Rules.Field.IsOutsideSidelines(carrier.GlobalPosition.X))
                     {
                         EndPlay("Fuera de banda (Out of Bounds)", isIncomplete: false);
                     }
@@ -207,7 +208,7 @@ namespace CyberDown.Gameplay
             if (receiver.GlobalPosition.Y < _furthestBallY)
                 _furthestBallY = receiver.GlobalPosition.Y;
 
-            if (_furthestBallY <= GameRulesEngine.OpponentEndZoneY)
+            if (_furthestBallY <= Rules.Field.OpponentGoalLineY)
             {
                 EndPlay("Touchdown", isIncomplete: false);
                 return;
@@ -281,7 +282,7 @@ namespace CyberDown.Gameplay
 
             if (QuarterbackNode != null)
             {
-                QuarterbackNode.GlobalPosition = new Vector2(640, losY + _qbOffsetFromLos);
+                QuarterbackNode.GlobalPosition = new Vector2(Rules.Field.CenterX, losY + Rules.Field.YardsToUnits(QbOffsetYards));
                 QuarterbackNode.Call("ResetPlayer");
             }
 
@@ -293,7 +294,7 @@ namespace CyberDown.Gameplay
             if (FirstDownLineVisual != null)
             {
                 FirstDownLineVisual.Position = new Vector2(0, Rules.FirstDownLineY);
-                FirstDownLineVisual.Visible = Rules.FirstDownLineY > GameRulesEngine.OpponentEndZoneY;
+                FirstDownLineVisual.Visible = Rules.FirstDownLineY > Rules.Field.OpponentGoalLineY;
             }
 
             if (MainCamera != null && _cameraTarget != null)
@@ -330,7 +331,7 @@ namespace CyberDown.Gameplay
                 if (play != null && i < play.Receivers.Count)
                 {
                     var assignment = play.Receivers[i];
-                    wr.GlobalPosition = new Vector2(640 + assignment.StartOffset.X, losY + assignment.StartOffset.Y);
+                    wr.GlobalPosition = new Vector2(Rules.Field.CenterX + assignment.StartOffset.X, losY + assignment.StartOffset.Y);
                     wr.ResetPlayer();
                     wr.AssignRoute(assignment.Waypoints.Select(p => p.ToVector2()).ToArray());
                 }
@@ -338,7 +339,7 @@ namespace CyberDown.Gameplay
                 // Alineamos al defensor correspondiente frente a este receptor
                 if (i < Defenders.Count && Defenders[i] != null)
                 {
-                    Defenders[i].GlobalPosition = new Vector2(wr.GlobalPosition.X, losY + _defOffsetFromLos);
+                    Defenders[i].GlobalPosition = new Vector2(wr.GlobalPosition.X, losY + Rules.Field.YardsToUnits(DefenderOffsetYards));
                     Defenders[i].ResetPlayer();
                 }
             }
@@ -350,7 +351,7 @@ namespace CyberDown.Gameplay
             if (SpecialTeams == null || QuarterbackNode == null) return;
 
             CurrentState = PlayState.Kickoff;
-            Vector2 kickPos = new Vector2(640, 1700); // Yarda 25 propia (más espacio hacia arriba)
+            Vector2 kickPos = new Vector2(Rules.Field.CenterX, Rules.Field.YardLineFromOwnGoal(25f));
             QuarterbackNode.GlobalPosition = kickPos;
             _cameraTarget = QuarterbackNode;
 
@@ -366,10 +367,13 @@ namespace CyberDown.Gameplay
                 },
                 onBallLanded: (landingPoint) =>
                 {
-                    // Si cae dentro de la endzone rival (Y <= 200), es Touchback (arranca en yarda 25 = Y 1700)
-                    float newScrimmageY = (landingPoint.Y <= GameRulesEngine.OpponentEndZoneY)
-                        ? 1700.0f
-                        : Mathf.Clamp(landingPoint.Y, 300.0f, 1800.0f);
+                    // Touchback: reiniciar en la yarda 25 propia.
+                    float newScrimmageY = (landingPoint.Y <= Rules.Field.OpponentGoalLineY)
+                        ? Rules.Field.YardLineFromOwnGoal(25f)
+                        : Mathf.Clamp(
+                            landingPoint.Y,
+                            Rules.Field.YardLineFromOpponentGoal(5f),
+                            Rules.Field.YardLineFromOwnGoal(20f));
 
                     Rules.ResetDrive(newScrimmageY);
 
@@ -387,7 +391,7 @@ namespace CyberDown.Gameplay
             if (SpecialTeams == null || QuarterbackNode == null) return;
 
             CurrentState = PlayState.Kickoff; // Reutiliza el estado de patada
-            Vector2 kickPos = new Vector2(640, Rules.LineOfScrimmageY + 140.0f); // 7 yardas atrás de la línea
+            Vector2 kickPos = new Vector2(Rules.Field.CenterX, Rules.LineOfScrimmageY + Rules.Field.YardsToUnits(7f));
             QuarterbackNode.GlobalPosition = kickPos;
             _cameraTarget = QuarterbackNode;
 
@@ -428,7 +432,7 @@ namespace CyberDown.Gameplay
             Hud?.ShowPatDecision(false);
             Rules.IsPatAttempt = true;
             Rules.PatPointsValue = 1;
-            Rules.ResetDrive(500.0f); // Yarda 15 rival (200 + 15*20 = 500)
+            Rules.ResetDrive(Rules.Field.YardLineFromOpponentGoal(15f));
             StartFieldGoal();
         }
 
@@ -439,7 +443,7 @@ namespace CyberDown.Gameplay
             Hud?.ShowPatDecision(false);
             Rules.IsPatAttempt = true;
             Rules.PatPointsValue = 2;
-            Rules.ResetDrive(240.0f); // Yarda 2 rival (200 + 2*20 = 240)
+            Rules.ResetDrive(Rules.Field.YardLineFromOpponentGoal(2f));
             ResetPlay();
             Hud?.ShowBanner("CONVERSIÓN DE 2 PUNTOS: Elige jugada y presiona SNAP");
         }
